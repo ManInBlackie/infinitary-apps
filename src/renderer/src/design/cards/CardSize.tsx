@@ -2,12 +2,12 @@ import { type CardCornerWords, cardCornerOf } from "@shared/cardLeave";
 import * as m from "@shared/i18n/messages.generated";
 import type { AnyCommandId } from "@shared/keyboard";
 import type React from "react";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { fixedKeys } from "../core/fixedKeys";
-import { IconButton } from "../core/IconButton";
+import { ICON_BUTTON_SIZE, IconButton } from "../core/IconButton";
 import type { RowMenuItem } from "../core/MenuPanel";
 import { useCardFindRows } from "./CardFind";
-import { CardMenu } from "./CardMenu";
+import { CARD_MENU_SIZE, CardMenu } from "./CardMenu";
 
 /**
  * The shown card's size, lent by the stage to the card it shows (design
@@ -139,29 +139,19 @@ function useOptionHeld(): [boolean, (event: { altKey: boolean }) => void] {
 }
 
 /**
+ * The width of the corner's controls - the ⋯ menu, Maximize and the minus -
+ * which a thread's head keeps free while the card's corner stands over it
+ * (issue #2164, `design/styles.css`). It follows the button set: a change to
+ * the corner's buttons changes it here.
+ */
+export const CORNER_CONTROLS_WIDTH = `calc(${CARD_MENU_SIZE + 2 * ICON_BUTTON_SIZE}px + 2 * var(--space-1))`;
+
+/**
  * The only card corner: Point at on a card whose field shows (`lead`), the
  * card's ⋯ menu where it holds Find in this card or a row of the card's own,
  * maximize, then a minus that never ends work. With ⌥ held the minus puts
  * every card aside, and its label says so (INF-4002).
  */
-/** The room the corner's controls take over a thread's head, or null when they leave it. */
-export type CardCornerRoom = { width: number; height: number } | null;
-
-/**
- * Lent by a card's pair while its thread is open beside it (issue #2164): the
- * corner's menu, Maximize and minus then sit at the pair's far top right,
- * over the thread's head, rather than between the two columns. They stay in
- * the card head's tree, so their keyboard order (before the body, and a
- * merge card's risk dots) and a focus or an open menu survive the thread
- * opening or folding; only their placement changes. `maxWidth` is what they
- * may take beside the thread head's own label and collapse; `reserve` hands the
- * thread's head the room they take.
- */
-export const CardPairCornerContext = createContext<{
-  maxWidth: number;
-  reserve: (room: CardCornerRoom) => void;
-} | null>(null);
-
 export function CardCorner({
   buttonRef,
   lead,
@@ -181,20 +171,6 @@ export function CardCorner({
   const menu = size?.menu
     ? size.menu(findRows)
     : findRows.length > 0 && <CardMenu items={findRows} />;
-  const pair = useContext(CardPairCornerContext);
-  const controlsRef = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const node = controlsRef.current;
-    if (!pair || !node) return;
-    const report = () => pair.reserve({ width: node.offsetWidth, height: node.offsetHeight });
-    report();
-    const observer = new ResizeObserver(report);
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      pair.reserve(null);
-    };
-  }, [pair]);
   return (
     <span
       data-card-corner=""
@@ -210,31 +186,9 @@ export function CardCorner({
     >
       {lead}
       {/* One element in both placements, so nothing in it is rebuilt when
-          the thread opens or folds, and its keyboard order is the head's.
-          Over the thread its lines stack upward (wrap-reverse), so a
-          shared card's link count, which breaks its own line there, sits
-          under the controls, and the minus keeps the top right. Its top and
-          end match the card head's padding, the corner's place on a lone
-          card. */}
-      <span
-        ref={controlsRef}
-        data-card-corner-controls=""
-        style={
-          pair
-            ? {
-                position: "absolute",
-                top: 14,
-                insetInlineEnd: 12,
-                maxWidth: pair.maxWidth,
-                display: "flex",
-                flexWrap: "wrap-reverse",
-                justifyContent: "flex-end",
-                alignItems: "center",
-                columnGap: "var(--space-1)",
-              }
-            : { display: "contents" }
-        }
-      >
+          the thread opens or folds, and its keyboard order is the head's;
+          `design/styles.css` places it over an open thread. */}
+      <span data-card-corner-controls="">
         {menu}
         <CardSizeToggle />
         <IconButton

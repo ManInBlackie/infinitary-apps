@@ -2,11 +2,10 @@ import type { CardLinkInput, LinkNote, LinkVoter } from "@shared/cardLinkInput";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShellStore } from "../../app/store";
 import { Button } from "../../design";
-import { CardPairCornerContext } from "../../design/cards/CardSize";
 import { useCardLinkCounts, useCardLinkInput } from "./cardLinkInputView";
 import { useLinkInputPanel } from "./linkInputPanelStore";
 
@@ -123,7 +122,6 @@ export function putNoteInReply(cardId: string, note: Pick<LinkNote, "voter" | "t
 export function LinkInputCount({ cardId }: { cardId: string }) {
   const counts = useCardLinkCounts(cardId);
   const open = useLinkInputPanel((s) => s.open);
-  const overThread = useContext(CardPairCornerContext) !== null;
   if (!counts) return null;
   const words = `${m.cardLinkVoteCount({ count: counts.votes })} · ${m.cardLinkNoteCount({ count: counts.notes })}`;
   const count = (
@@ -142,28 +140,26 @@ export function LinkInputCount({ cardId }: { cardId: string }) {
         background: "transparent",
         cursor: "pointer",
         whiteSpace: "nowrap",
-        // Over an open thread the corner has a set width (CardPairCornerContext):
-        // words longer than all of it end in an ellipsis, the whole count
-        // still in the label and the title.
+        // Over an open thread the count's line is no wider than the thread's
+        // head (`design/styles.css`): longer words end in an ellipsis, the whole
+        // count still in the label and the title.
         maxWidth: "100%",
         overflow: "hidden",
         textOverflow: "ellipsis",
-        ...(overThread ? { marginBlockStart: "var(--space-1)" } : {}),
       }}
     >
       {words}
     </button>
   );
-  // Over an open thread the count takes a line of its own under the menu,
-  // Maximize and minus (the corner's lines stack upward), so the controls
-  // keep the top right whatever the count's language makes its width.
-  return overThread ? (
+  // Over an open thread the break gives the count a line of its own under
+  // the menu, Maximize and minus (`design/styles.css`), so the controls keep the
+  // top right whatever the count's language makes its width; elsewhere it is
+  // not drawn.
+  return (
     <>
       {count}
-      <span aria-hidden="true" data-corner-break="" style={{ flexBasis: "100%", height: 0 }} />
+      <span aria-hidden="true" data-corner-break="" />
     </>
-  ) : (
-    count
   );
 }
 

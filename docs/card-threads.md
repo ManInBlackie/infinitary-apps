@@ -1016,7 +1016,7 @@ On desktop cards that take replies, Point at in the card's head, or in command s
 It is the head's first icon button, before find, maximize and minimize, with the outline pointer arrow, and shows Point at with its command key on rest, without a native tooltip; it stays while the find field is open (the captain's ask, INF-9039).
 It shows wherever the card's field does: on a card alone, with its thread open, in the in-place thread, where a press first shows the card, and on an ended card still taking a reply; a request docked beside a task's browser page has no corner, so Point at sits alone at its head's right end (`docs/task-browser.md`, "The request beside the page").
 With the thread open beside the card, the rest of the corner stands over the thread's head, at the pair's far top right, and keeps its place in the card head's keyboard order.
-Point at then sits alone at the card head's right end (`CardPairCornerContext`).
+Point at then sits alone at the card head's right end, and the thread's head keeps the room the controls take (`design/styles.css`).
 The choices row keeps the queued-note count visible while notes wait.
 Its default key is ⇧⌘A (Ctrl+Shift+A on Linux).
 Arrow keys move through the body parts, Enter opens an annotation popover, and Escape leaves Point at.

@@ -733,3 +733,54 @@ html[data-panel-dragging] iframe {
 [data-side-panel-placement-y="bottom"]:not([hidden]) ~ [data-rail-more] {
   margin-top: 0;
 }
+
+/* The card corner's controls (`CardCorner`): the ⋯ menu, Maximize and the
+   minus, after a shared card's link count. On a lone card they sit in the
+   corner's own row. Beside a thread they stand at the pair's top right, over
+   the thread's head (issue #2164), placed by these rules alone so the same
+   elements stay in the card head's tree and keep their focus and keyboard
+   order when the thread opens by itself. */
+
+[data-card-corner-controls] {
+  display: contents;
+}
+
+[data-corner-break] {
+  display: none;
+}
+
+[data-card-pair] [data-card-corner-controls] {
+  position: absolute;
+  /* The card head's own top and end padding (`ResponseCard`), so the
+     controls keep the place they have on a lone card. */
+  top: 14px;
+  inset-inline-end: 12px;
+  /* No wider than the thread's head inside its 16px start and 12px end padding. */
+  max-width: calc(var(--pair-thread-width) - 28px);
+  display: flex;
+  /* The controls' line is the top one; a link count's line stacks under it. */
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  column-gap: var(--space-1);
+  row-gap: var(--space-1);
+  /* The box spans the count's whole line; clicks between its buttons reach
+     the thread's head below. */
+  pointer-events: none;
+}
+
+[data-card-pair] [data-card-corner-controls] > * {
+  pointer-events: auto;
+}
+
+[data-card-pair] [data-corner-break] {
+  display: block;
+  flex-basis: 100%;
+  height: 0;
+}
+
+/* A shared card's count takes a line under the controls; the thread's head
+   keeps room for it. 28px is the count's height (`LinkInputCount`). */
+[data-card-pair]:has([data-card-corner-controls] [data-card-link-input]) {
+  --corner-count-line: calc(var(--space-1) + 28px);
+}

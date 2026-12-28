@@ -45,7 +45,7 @@ import { replyDestination } from "../attachments/destinations";
 import { useFileIntake } from "../attachments/useFileIntake";
 import { prefersReducedMotion } from "../character/reducedMotion";
 import { Button, focusWithRing, IconButton, type ImageAttachment, MicroLabel } from "../design";
-import { CardSizeContext } from "../design/cards/CardSize";
+import { CardSizeContext, CORNER_CONTROLS_WIDTH } from "../design/cards/CardSize";
 import { ComposerCount, ComposerCountAnnouncer, ComposerField } from "../design/core/ComposerField";
 import { isComposing } from "../design/core/composing";
 import { thisDesktop } from "../design/core/desktop";
@@ -684,7 +684,7 @@ export function ReplyRow({
  * already carries the author and the model. Its own control collapses the
  * thread back into the card (FI3-1130), never an ×; with `cornerRoom` it
  * keeps the top right clear for the card's corner, which the pair draws
- * there (issue #2164, `CardPairCornerContext`).
+ * there (issue #2164, `design/styles.css`).
  */
 export function CardThread({
   cardId,
@@ -756,15 +756,15 @@ export function CardThread({
           )}
         </div>
         {cornerRoom && (
-          // The room the corner's controls take, which they report on the
-          // pair as they draw, a shared card's wrapped link count included.
+          // The room the corner's controls take: their line, and a shared
+          // card's link count line under it (`design/styles.css`).
           <span
             aria-hidden="true"
             data-thread-corner-room=""
             style={{
               flexShrink: 0,
-              width: "var(--pair-corner-width, 0px)",
-              height: "var(--pair-corner-height, 0px)",
+              width: CORNER_CONTROLS_WIDTH,
+              height: `calc(${ICON_BUTTON_SIZE}px + var(--corner-count-line, 0px))`,
             }}
           />
         )}
