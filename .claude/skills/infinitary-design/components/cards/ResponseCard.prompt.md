@@ -348,6 +348,7 @@ It joins the head's other tools for the card's body, so the field's row keeps th
 While it is on, its face fills `--accent-dim` and its arrow turns `--accent`; it is off, with the same look as any off icon button, while a reply sends.
 It stays while the find field is open, and keyboard focus comes back to it after Queue, Remove or a press outside a note's editor.
 It shows wherever the card's field does: on a card alone, with its thread open beside it, in the in-place thread, where a press first turns the control back to the card, and on an ended card still taking a reply.
+With the thread open beside the card, the rest of the corner moves to the thread's head (`CardThread.prompt.md`), and Point at sits alone at the card head's right end.
 A request docked beside a task's browser page draws no corner, and Point at sits alone at its head's top right.
 A card with a secret's masked fields has no field under them until its thread opens, and Point at with it.
 

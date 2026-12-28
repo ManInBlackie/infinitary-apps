@@ -9,6 +9,7 @@ import type { CollectAnswers } from "../../cards/PrototypeBody";
 import { RevisionNavigation } from "../../cards/RevisionNavigation";
 import type { StageRole } from "../../cards/SurfaceReveal";
 import { WorkingBeforeThread } from "../../cards/WorkingBeforeThread";
+import { CardCorner } from "../../design/cards/CardSize";
 import { CARD_MAX_HEIGHT, cardFloor } from "../../design/cards/ResponseCard";
 import { useCardKind } from "../../plugins/host";
 import { ConversationCard } from "../ConversationCard";
@@ -415,6 +416,10 @@ export function EntrySurface({
           onInteraction={onInteraction}
           inPlaceThread={inPlace}
           threadBelow={below}
+          // Beside a thread the corner moves to the thread's head, the pair's
+          // far top right (issue #2164); Point at stays here, by the body it
+          // points into.
+          corner={!beside}
           // Wherever its field is drawn: under it, or at the thread's foot.
           pointAt={replyable && (beside || !view.chatFirst)}
           threadWorking={sign === "thread"}
@@ -429,6 +434,7 @@ export function EntrySurface({
             card={entry}
             working={sign === "thread"}
             onCollapse={(byKey) => onThread?.(false, byKey)}
+            corner={<CardCorner />}
             style={{ gridColumn: 2, gridRow: 1 }}
           />
         )}

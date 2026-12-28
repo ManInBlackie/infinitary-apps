@@ -680,14 +680,16 @@ export function ReplyRow({
  * rebuilds the field or the body beside it. The divider is the column's
  * left border - one hairline, no gap and no second surface, so the pair
  * reads as one object. The head names only the thread: the card beside it
- * already carries the author, the model and the close. Its one control
- * collapses the thread back into the card (FI3-1130), never an ×.
+ * already carries the author and the model. Its own control collapses the
+ * thread back into the card (FI3-1130), never an ×; the card's corner, given
+ * as `corner`, follows it at the pair's far top right (issue #2164).
  */
 export function CardThread({
   cardId,
   card,
   working,
   onCollapse,
+  corner,
   style,
 }: {
   cardId: string;
@@ -696,6 +698,8 @@ export function CardThread({
   working?: boolean;
   /** The head's Collapse thread; `byKey` when a key pressed it. */
   onCollapse?: (byKey: boolean) => void;
+  /** The card's corner, moved here from the card's head while the thread is beside it. */
+  corner?: ReactNode;
   /** Where the column sits in the pair's grid. */
   style?: CSSProperties;
 }) {
@@ -720,11 +724,15 @@ export function CardThread({
           alignItems: "center",
           // The collapse control's height, so the label stays level with
           // the card's head beside it.
+          gap: "var(--space-1)",
           minHeight: 28,
-          padding: "14px 8px 8px 16px",
+          // With the corner, the card head's own end padding, so the corner
+          // keeps the inset it has on a lone card.
+          padding: corner ? "14px 12px 8px 16px" : "14px 8px 8px 16px",
         }}
       >
         <MicroLabel>{m.cardThreadLabel()}</MicroLabel>
+        <span aria-hidden="true" style={{ flex: 1 }} />
         {onCollapse && (
           <IconButton
             label={m.cardThreadCollapse()}
@@ -732,11 +740,11 @@ export function CardThread({
             size={28}
             data-thread-collapse=""
             onClick={(event) => onCollapse(byKey(event))}
-            style={{ marginInlineStart: "auto" }}
           >
             {collapseIcon}
           </IconButton>
         )}
+        {corner}
       </div>
       <LiveMessageList card={card} messages={messages} working={working} />
     </div>

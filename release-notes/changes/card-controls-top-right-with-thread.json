@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "card-controls-top-right-with-thread",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card's controls stay at the top right when its thread opens",
+      "body": "When you reply on a card and its thread opens beside it, the card's menu, Maximize card and Put aside now move to the top right of the thread, the corner of the whole card. Before, they stayed between the card and its thread, so they looked as if they belonged to the card's text alone. Point at stays beside the card's text, and folding the thread back brings the controls back to the card's own corner.",
+      "picture": {
+        "dark": "card-controls-top-right-with-thread-dark.webp",
+        "light": "card-controls-top-right-with-thread-light.webp",
+        "alt": "A decision card with its thread open beside it: the thread's head ends with Collapse thread, the card's menu, Maximize card and the minus at the top right, and the card's own head keeps only Point at."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}
