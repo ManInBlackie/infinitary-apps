@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { threadJumpWords } from "../../src/renderer/src/cards/threadWords";
+import { POINT_AT } from "../../src/shared/cardNotes";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
 import {
@@ -9,9 +10,11 @@ import {
   THREAD_PROMPT_MARKER,
 } from "./crewScripts";
 import { type LaunchedApp, launchApp } from "./launch";
+import { intersects, type Rect, settled, within } from "./layout";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
-import { cardLeave, cardReply, closeOpenCards, shownCard, shownEntry } from "./stack";
-import { pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
+import { promptInput } from "./prompt";
+import { cardLeave, cardReply, cardSurface, closeOpenCards, shownCard, shownEntry } from "./stack";
+import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 /**
  * A card's thread keeps the captain's place (INF-3124, direction B). The
@@ -107,85 +110,104 @@ test("a thread read above keeps its place as the answer lands, and its jump down
 /**
  * Issue #2164: "Please keep the controls in the top-right corner of the
  * entire card in both layouts. With the thread open, they should sit above it
- * at the far right." The card's corner (its menu, Maximize and minus) moves
- * from the card's head to the thread's head while the thread is open, drawn
- * once, at the inset and height it has on the lone card; Point at stays in
- * the card's head. Maximize and the minus still act from there.
- * Data: the crewmate card from the journey above, its answer held so nothing
- * moves while the corner is measured. Completion: the corner's box against
- * the pair's surface, and where each control is drawn.
+ * at the far right." With the thread open, the card's menu, Maximize and minus
+ * stand over the thread's head, inside the pair and clear of Collapse thread,
+ * while Point at stays over the card; they keep the keyboard order they have
+ * on a lone card (after Point at and before the card's body, as a merge
+ * card's risk dots need), a focus on them survives the thread opening by itself on the
+ * author's answer, and Maximize and the minus still act from there.
+ * Data: the crewmate card from the journey above, its answer held until the
+ * journey lets it land. Completion: the controls' boxes against the pair's,
+ * the focused control, and the card put aside in the core.
  */
-test("the card's corner sits at the pair's far top right while its thread is open", async () => {
+test("the card's corner sits over its open thread at the pair's top right and keeps its keys", async () => {
   const { app, page, mockProvider } = launched;
   await waitForFirstmateIdle(page);
   await closeOpenCards(page);
-  const input = page.getByRole("textbox", { name: "Task prompt" });
+  const input = promptInput(page);
   await input.click();
   await input.fill(`${SPAWN_PROMPT_MARKER} ${THREAD_PROMPT_MARKER}`);
   await expect(input).toHaveValue(`${SPAWN_PROMPT_MARKER} ${THREAD_PROMPT_MARKER}`);
-  await page.getByRole("button", { name: "Submit" }).click();
+  await input.press("Enter");
   await expect(shownCard(page, THREAD_CARD_TITLE)).toBeVisible({ timeout: 30_000 });
 
   const entry = shownEntry(page);
-  const surface = entry.locator("[data-card-surface]");
-  const corner = entry.locator("[data-card-corner]");
-  const headCorner = entry.locator("[data-card-head] [data-card-corner]");
+  const surface = cardSurface(page);
   const thread = entry.locator("[data-card-thread]");
-  const pointAt = entry.locator("[data-card-head]").getByRole("button", { name: /^Point at/ });
-  /** The corner's end inset and top offset inside the pair's one surface. */
-  const placeOf = async (): Promise<{ inset: number; top: number }> => {
-    const [box, outer] = await Promise.all([corner.boundingBox(), surface.boundingBox()]);
-    if (!box || !outer) throw new Error("the corner or the surface is not on screen");
-    return {
-      inset: Math.round(outer.x + outer.width - (box.x + box.width)),
-      top: Math.round(box.y - outer.y),
-    };
+  const collapse = thread.locator("[data-thread-collapse]");
+  const messages = thread.locator("[data-thread-messages]");
+  const minus = cardLeave(page);
+  const size = entry.locator("[data-card-size-toggle]");
+  const pointAt = entry.getByRole("button", { name: new RegExp(`^${POINT_AT}`) });
+  const boxOf = async (target: Locator): Promise<Rect> => {
+    const box = await target.boundingBox();
+    if (!box) throw new Error("a control the journey needs is not on screen");
+    return box;
   };
-  const expectPlace = async (where: Locator, lone: { inset: number; top: number }) => {
-    await expect(corner).toHaveCount(1);
-    await expect(where.locator("[data-card-corner]")).toHaveCount(1);
-    await expect.poll(placeOf).toEqual(lone);
-  };
+  /** Every way the corner's controls miss the top right over the open thread. */
+  const misses = () =>
+    settled(page, async () => {
+      const [pair, column, list, fold, leave, grow, point] = await Promise.all(
+        [surface, thread, messages, collapse, minus, size, pointAt].map(boxOf),
+      );
+      return [
+        ...within(leave, pair).map((edge) => `minus out of the pair: ${edge}`),
+        ...within(leave, column).map((edge) => `minus off the thread: ${edge}`),
+        ...within(grow, column).map((edge) => `Maximize off the thread: ${edge}`),
+        ...(leave.y + leave.height > list.y ? ["minus over the messages"] : []),
+        ...(intersects(leave, fold) || intersects(grow, fold) ? ["over Collapse thread"] : []),
+        ...(intersects(point, column) ? ["Point at left the card"] : []),
+      ];
+    });
 
-  // Alone, the corner is the card head's: its place there is the one to keep.
-  await expect(headCorner).toHaveCount(1);
-  await expect(pointAt).toBeVisible();
-  const lone = await placeOf();
+  // Alone, the corner is the card's and inside it.
+  await expect(minus).toBeVisible();
+  expect(within(await boxOf(minus), await boxOf(surface))).toEqual([]);
 
-  // The thread opens beside the card: the corner moves to the thread's head,
-  // after Collapse thread, at the same place in the pair; Point at stays.
   const reply = cardReply(page);
   await reply.field.click();
   await reply.field.fill(THREAD_ACK_REPLY);
   await reply.send.click();
   await expect(thread.getByText(THREAD_ACK_TEXT)).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => mockProvider?.heldThreadAnswers() ?? 0, { timeout: 30_000 }).toBe(1);
-  await expectPlace(thread, lone);
-  await expect(headCorner).toHaveCount(0);
-  await expect(pointAt).toBeVisible();
-  const collapse = await thread.getByRole("button", { name: "Collapse thread" }).boundingBox();
-  const cornerBox = await corner.boundingBox();
-  expect(collapse && cornerBox && cornerBox.x >= collapse.x + collapse.width).toBe(true);
+  await expect(minus).toHaveCount(1);
+  expect(await misses()).toEqual([]);
 
-  // Maximize from the thread's head keeps the corner at the far top right.
-  await corner.locator('[data-card-size-toggle="maximize"]').click();
-  await expect(corner.locator('[data-card-size-toggle="restore"]')).toBeVisible();
-  await expectPlace(thread, lone);
-  await corner.locator('[data-card-size-toggle="restore"]').click();
-  await expect(corner.locator('[data-card-size-toggle="maximize"]')).toBeVisible();
+  // The corner still follows Point at in keyboard order, before the card's body.
+  await focusOn(pointAt);
+  await pressKey(pointAt, "Tab");
+  await expect(entry.locator("[data-card-corner] :focus")).toHaveCount(1);
 
-  // Folded back into the card, the corner returns to the card's head.
+  // Maximize from over the thread keeps the corner there.
+  await pressKey(size, "Enter");
+  await expect(page.locator("html[data-card-maximized]")).toHaveCount(1);
+  expect(await misses()).toEqual([]);
+  await pressKey(size, "Enter");
+  await expect(page.locator("html[data-card-maximized]")).toHaveCount(0);
+
+  // Folded, the corner is the lone card's again; a focus on it holds when the
+  // author's answer opens the thread by itself.
   await pressWindowKey(app, "\\", ["meta"]);
   await expect(thread).toHaveCount(0);
-  await expectPlace(entry.locator("[data-card-head]"), lone);
-
-  // Open again, the minus in the thread's head puts the card and its thread away.
-  await pressWindowKey(app, "\\", ["meta"]);
-  await expect(thread).toBeVisible();
-  await cardLeave(page, thread).click();
-  await expect(shownCard(page, THREAD_CARD_TITLE)).toBeHidden();
-
+  expect(within(await boxOf(minus), await boxOf(surface))).toEqual([]);
+  await focusOn(size);
   mockProvider?.releaseThreadAnswer();
+  await expect(thread).toBeVisible({ timeout: 30_000 });
+  await expect(size).toBeFocused();
+  expect(await misses()).toEqual([]);
+
+  // The minus over the thread puts the card and its thread away.
+  const cardId = (await cardReply(page).row.getAttribute("data-card-reply")) ?? "";
+  await minus.click();
+  await expect(shownCard(page, THREAD_CARD_TITLE)).toBeHidden();
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.infinitary.cards.list())).find(
+          (card) => card.id === cardId,
+        )?.minimized,
+    )
+    .toBe(true);
   await waitForFirstmateIdle(page);
   await closeOpenCards(page);
 });

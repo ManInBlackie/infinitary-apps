@@ -55,6 +55,7 @@ import {
   PendingFileChips,
   useFileDrop,
 } from "../design/core/FileControls";
+import { ICON_BUTTON_SIZE } from "../design/core/IconButton";
 import { installedBindings } from "../design/core/installedKeys";
 import { TypingMark } from "../design/core/TypingMark";
 import { AttachedFileChip, DictationMark, PastedTextChip } from "../design/voice/VoiceInput";
@@ -681,15 +682,16 @@ export function ReplyRow({
  * left border - one hairline, no gap and no second surface, so the pair
  * reads as one object. The head names only the thread: the card beside it
  * already carries the author and the model. Its own control collapses the
- * thread back into the card (FI3-1130), never an ×; the card's corner, given
- * as `corner`, follows it at the pair's far top right (issue #2164).
+ * thread back into the card (FI3-1130), never an ×; with `cornerRoom` it
+ * keeps the top right clear for the card's corner, which the pair draws
+ * there (issue #2164, `CardPairCornerContext`).
  */
 export function CardThread({
   cardId,
   card,
   working,
   onCollapse,
-  corner,
+  cornerRoom = false,
   style,
 }: {
   cardId: string;
@@ -698,8 +700,8 @@ export function CardThread({
   working?: boolean;
   /** The head's Collapse thread; `byKey` when a key pressed it. */
   onCollapse?: (byKey: boolean) => void;
-  /** The card's corner, moved here from the card's head while the thread is beside it. */
-  corner?: ReactNode;
+  /** Whether the card's corner sits over this head's top right. */
+  cornerRoom?: boolean;
   /** Where the column sits in the pair's grid. */
   style?: CSSProperties;
 }) {
@@ -721,30 +723,51 @@ export function CardThread({
       <div
         style={{
           display: "flex",
-          alignItems: "center",
-          // The collapse control's height, so the label stays level with
-          // the card's head beside it.
+          alignItems: "flex-start",
           gap: "var(--space-1)",
-          minHeight: 28,
-          // With the corner, the card head's own end padding, so the corner
-          // keeps the inset it has on a lone card.
-          padding: corner ? "14px 12px 8px 16px" : "14px 8px 8px 16px",
+          // With the corner, the card head's own end padding, where the
+          // corner stands on a lone card.
+          padding: cornerRoom ? "14px 12px 8px 16px" : "14px 8px 8px 16px",
         }}
       >
-        <MicroLabel>{m.cardThreadLabel()}</MicroLabel>
-        <span aria-hidden="true" style={{ flex: 1 }} />
-        {onCollapse && (
-          <IconButton
-            label={m.cardThreadCollapse()}
-            {...keys}
-            size={28}
-            data-thread-collapse=""
-            onClick={(event) => onCollapse(byKey(event))}
-          >
-            {collapseIcon}
-          </IconButton>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            flex: 1,
+            minWidth: 0,
+            // The collapse control's height, or the corner's beside it, so
+            // the label stays level with the card's head.
+            minHeight: cornerRoom ? ICON_BUTTON_SIZE : 28,
+          }}
+        >
+          <MicroLabel>{m.cardThreadLabel()}</MicroLabel>
+          {onCollapse && (
+            <IconButton
+              label={m.cardThreadCollapse()}
+              {...keys}
+              size={28}
+              data-thread-collapse=""
+              onClick={(event) => onCollapse(byKey(event))}
+              style={{ marginInlineStart: "auto" }}
+            >
+              {collapseIcon}
+            </IconButton>
+          )}
+        </div>
+        {cornerRoom && (
+          // The room the corner's controls take, which they report on the
+          // pair as they draw, a shared card's wrapped link count included.
+          <span
+            aria-hidden="true"
+            data-thread-corner-room=""
+            style={{
+              flexShrink: 0,
+              width: "var(--pair-corner-width, 0px)",
+              height: "var(--pair-corner-height, 0px)",
+            }}
+          />
         )}
-        {corner}
       </div>
       <LiveMessageList card={card} messages={messages} working={working} />
     </div>

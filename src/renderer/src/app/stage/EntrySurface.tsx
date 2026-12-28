@@ -1,6 +1,6 @@
 import { cardPresentation } from "@shared/cards";
 import type { Theme } from "@shared/preferences";
-import { type CSSProperties, lazy, Suspense, useCallback, useRef, useState } from "react";
+import { type CSSProperties, lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { dockedCardOf } from "../../cards/browserRequest";
 import { CardThread, ReplyRow, ThreadCue } from "../../cards/CardThread";
 import { shownCardSize } from "../../cards/cardGeometry";
@@ -9,8 +9,9 @@ import type { CollectAnswers } from "../../cards/PrototypeBody";
 import { RevisionNavigation } from "../../cards/RevisionNavigation";
 import type { StageRole } from "../../cards/SurfaceReveal";
 import { WorkingBeforeThread } from "../../cards/WorkingBeforeThread";
-import { CardCorner } from "../../design/cards/CardSize";
+import { type CardCornerRoom, CardPairCornerContext } from "../../design/cards/CardSize";
 import { CARD_MAX_HEIGHT, cardFloor } from "../../design/cards/ResponseCard";
+import { ICON_BUTTON_SIZE } from "../../design/core/IconButton";
 import { useCardKind } from "../../plugins/host";
 import { ConversationCard } from "../ConversationCard";
 import { scrollShownCard } from "../cardStage";
@@ -42,6 +43,14 @@ const TaskBrowserView = lazy(() =>
 );
 
 /** The one surface a live card and its thread share (`CardSurface`). */
+/**
+ * What a thread's head keeps beside the card's corner: its 16px start and
+ * 12px end padding, Collapse thread (28px) and two gaps, and about the
+ * width of its label. Past it the corner's link count wraps under the
+ * controls rather than run over them.
+ */
+const THREAD_HEAD_ROOM = 16 + 12 + 28 + 8 + 64;
+
 const PAIR_SURFACE: CSSProperties = {
   boxSizing: "border-box",
   background: "var(--acrylic-bg)",
@@ -72,12 +81,40 @@ function CardSurface({
   thread: number;
   children: React.ReactNode;
 }) {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  // Beside a thread the card's corner stands at the pair's top right, over
+  // the thread's head (issue #2164); the thread's head reads the room it
+  // takes from these properties, set straight on the surface so a wrap
+  // redraws no React tree.
+  const corner = useMemo(
+    () =>
+      beside
+        ? {
+            maxWidth: Math.max(ICON_BUTTON_SIZE, thread - THREAD_HEAD_ROOM),
+            reserve: (room: CardCornerRoom) => {
+              const node = surfaceRef.current;
+              if (!node) return;
+              if (room) {
+                node.style.setProperty("--pair-corner-width", `${room.width}px`);
+                node.style.setProperty("--pair-corner-height", `${room.height}px`);
+              } else {
+                node.style.removeProperty("--pair-corner-width");
+                node.style.removeProperty("--pair-corner-height");
+              }
+            },
+          }
+        : null,
+    [beside, thread],
+  );
   return (
     <div
+      ref={surfaceRef}
       data-card-surface=""
       data-card-pair={beside ? "" : undefined}
       style={{
         ...PAIR_SURFACE,
+        // The corner's controls are placed against the surface beside a thread.
+        position: "relative",
         display: "grid",
         gridTemplateColumns: beside ? `minmax(0, 1fr) ${thread}px` : "minmax(0, 1fr)",
         gridTemplateRows: "minmax(0, 1fr) auto",
@@ -85,7 +122,7 @@ function CardSurface({
         minHeight: cardFloor(340),
       }}
     >
-      {children}
+      <CardPairCornerContext.Provider value={corner}>{children}</CardPairCornerContext.Provider>
     </div>
   );
 }
@@ -416,10 +453,6 @@ export function EntrySurface({
           onInteraction={onInteraction}
           inPlaceThread={inPlace}
           threadBelow={below}
-          // Beside a thread the corner moves to the thread's head, the pair's
-          // far top right (issue #2164); Point at stays here, by the body it
-          // points into.
-          corner={!beside}
           // Wherever its field is drawn: under it, or at the thread's foot.
           pointAt={replyable && (beside || !view.chatFirst)}
           threadWorking={sign === "thread"}
@@ -434,7 +467,7 @@ export function EntrySurface({
             card={entry}
             working={sign === "thread"}
             onCollapse={(byKey) => onThread?.(false, byKey)}
-            corner={<CardCorner />}
+            cornerRoom
             style={{ gridColumn: 2, gridRow: 1 }}
           />
         )}
