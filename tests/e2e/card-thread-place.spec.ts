@@ -128,7 +128,7 @@ test("the card's corner sits over its open thread at the pair's top right and ke
   await input.click();
   await input.fill(`${SPAWN_PROMPT_MARKER} ${THREAD_PROMPT_MARKER}`);
   await expect(input).toHaveValue(`${SPAWN_PROMPT_MARKER} ${THREAD_PROMPT_MARKER}`);
-  await input.press("Enter");
+  await pressKey(input, "Enter");
   await expect(shownCard(page, THREAD_CARD_TITLE)).toBeVisible({ timeout: 30_000 });
 
   const entry = shownEntry(page);

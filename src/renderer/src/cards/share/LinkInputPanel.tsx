@@ -115,8 +115,10 @@ export function putNoteInReply(cardId: string, note: Pick<LinkNote, "voter" | "t
 }
 
 /**
- * The count in a shared card's corner, beside its ⋯ menu: how many votes and notes came in from its links. Drawn only
- * once a card was shared, even after its link ended or while sharing is off, and it opens From the link.
+ * The count in a shared card's corner, just before its ⋯ menu for the keys: how many votes and notes came in from its
+ * links. It is drawn beside the menu, or, while the card's thread is open, on a line of its own under the corner's
+ * controls. Drawn only once a card was shared, even after its link ended or while sharing is off, and it opens From
+ * the link.
  */
 export function LinkInputCount({ cardId }: { cardId: string }) {
   const counts = useCardLinkCounts(cardId);
