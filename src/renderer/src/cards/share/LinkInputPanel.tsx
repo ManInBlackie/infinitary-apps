@@ -115,9 +115,9 @@ export function putNoteInReply(cardId: string, note: Pick<LinkNote, "voter" | "t
 
 /**
  * The count in a shared card's corner, just before its ⋯ menu for the keys: how many votes and notes came in from its
- * links. It is drawn beside the menu, or, while the card's thread is open, on a line of its own under the corner's
- * controls. Drawn only once a card was shared, even after its link ended or while sharing is off, and it opens From
- * the link.
+ * links. It is drawn beside the menu, or, while a live card's thread is open beside it, on a line of its own under the
+ * corner's controls. Drawn only once a card was shared, even after its link ended or while sharing is off, and it opens
+ * From the link.
  */
 export function LinkInputCount({ cardId }: { cardId: string }) {
   const counts = useCardLinkCounts(cardId);
@@ -140,7 +140,7 @@ export function LinkInputCount({ cardId }: { cardId: string }) {
         background: "transparent",
         cursor: "pointer",
         whiteSpace: "nowrap",
-        // Over an open thread the count's line is no wider than the thread's
+        // Over a live open thread the count's line is no wider than the thread's
         // head (`design/styles.css`): longer words end in an ellipsis, the whole
         // count still in the label and the title.
         maxWidth: "100%",
@@ -151,7 +151,7 @@ export function LinkInputCount({ cardId }: { cardId: string }) {
       {words}
     </button>
   );
-  // Over an open thread the break gives the count a line of its own under
+  // Over a live open thread the break gives the count a line of its own under
   // the menu, Maximize and minus (`design/styles.css`), so the controls keep the
   // top right whatever the count's language makes its width; elsewhere it is
   // not drawn.

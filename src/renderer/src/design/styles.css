@@ -735,8 +735,9 @@ html[data-panel-dragging] iframe {
 }
 
 /* The card corner's controls (`CardCorner`): the ⋯ menu, Maximize and the
-   minus, after a shared card's link count. On a lone card they sit in the
-   corner's own row. Beside a thread they stand at the pair's top right, over
+   minus, after a shared card's link count. On a lone card, and beside a past
+   card's read-only thread (a pair with no `data-card-surface`), they sit in
+   the corner's own row. Beside a live thread they stand at the pair's top right, over
    the thread's head (issue #2164), placed by these rules alone so the same
    elements stay in the card head's tree and keep their focus and keyboard
    order when the thread opens by itself. */
@@ -749,7 +750,7 @@ html[data-panel-dragging] iframe {
   display: none;
 }
 
-[data-card-pair] [data-card-corner-controls] {
+[data-card-surface][data-card-pair] [data-card-corner-controls] {
   position: absolute;
   /* The card head's own top and end padding (`ResponseCard`), so the
      controls keep the place they have on a lone card. */
@@ -769,11 +770,18 @@ html[data-panel-dragging] iframe {
   pointer-events: none;
 }
 
-[data-card-pair] [data-card-corner-controls] > * {
+/* Only the revealed, shown card's buttons take clicks again: an entry still
+   drawing unseen under the card it replaces, warm or held keeps the stage's
+   pointer-events: none (`drawStageSlots`, docs/renderer.md). */
+[data-card-presentation][data-card-revealed]
+  > [data-stage-entry="shown"]
+  [data-card-surface][data-card-pair]
+  [data-card-corner-controls]
+  > * {
   pointer-events: auto;
 }
 
-[data-card-pair] [data-corner-break] {
+[data-card-surface][data-card-pair] [data-corner-break] {
   display: block;
   flex-basis: 100%;
   height: 0;
@@ -781,6 +789,6 @@ html[data-panel-dragging] iframe {
 
 /* A shared card's count takes a line under the controls; the thread's head
    keeps room for it. 28px is the count's height (`LinkInputCount`). */
-[data-card-pair]:has([data-card-corner-controls] [data-card-link-input]) {
+[data-card-surface][data-card-pair]:has([data-card-corner-controls] [data-card-link-input]) {
   --corner-count-line: calc(var(--space-1) + 28px);
 }
