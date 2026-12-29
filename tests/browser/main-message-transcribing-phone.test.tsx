@@ -11,11 +11,11 @@ import { recordIntoMain, stopRecording, transcribingRow } from "./transcribingRo
 import { openWindow } from "./window";
 
 /**
- * Issue #2163's maintainer asked that the phone layout, which hides the foot
- * row's key hints, still show the transcribing words in a message that holds
- * words. A paired browser has no dictation today (src/web/standIns.ts answers
- * dictation off and no recognizer), so the transcribing state is set in the
- * store here rather than recorded.
+ * Issue #2163 in the phone layout: hiding the foot row's key hints must not
+ * hide the transcribing words in a message that holds words. A paired browser
+ * has no dictation today (src/web/standIns.ts answers dictation off and no
+ * recognizer), so the transcribing state is set in the store rather than
+ * recorded.
  */
 
 const PHONE = { width: 393, height: 852 };

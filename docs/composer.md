@@ -501,6 +501,7 @@ Development and e2e runs stand in for macOS's answer with `INFINITARY_MIC_ACCESS
   a field that holds words hides its placeholder,
   so it shows the foot row and says it there in place of the key hint,
   in the send control's 32 px slot, so the box keeps its recording height (`FootTranscribing`, `src/renderer/src/design/voice/VoiceInput.tsx`).
+  Add files and the replaces line stay aside as while recording, so the draft does not re-wrap.
   The words go once the transcript lands or the pass fails,
   and the row stays only where the draft needs it otherwise.
   "Too long to send" still wins over it.

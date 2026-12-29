@@ -6,6 +6,7 @@ import { useShellStore } from "../../src/renderer/src/app/store";
 import { MAIN_FILES_KEY, useIntakeStore } from "../../src/renderer/src/attachments/intake";
 import { fakeBridge } from "./bridge";
 import { freshHome, subscribed } from "./freshHome";
+import { windowBox, within } from "./layout";
 import { messageBox, messageBoxLocator } from "./prompt";
 import { recordIntoMain, shellHeight, stopRecording, transcribingRow } from "./transcribingRow";
 import { openSize, openWindow } from "./window";
@@ -15,7 +16,7 @@ import { openSize, openWindow } from "./window";
  * hidden, so nothing said a dictation was still being transcribed. The box's
  * own foot row says so, at the height the box had while recording, until the
  * words land or the pass fails; an empty box says it in its placeholder alone.
- * SCR-496 asks for the failure line in both cases.
+ * A failed pass is said where it can be seen whether the box holds words or not.
  */
 
 const failed = () =>
@@ -23,9 +24,49 @@ const failed = () =>
     transcribing: false,
     voiceNotice: { kind: "error", message: transcribeFailedWords(new Error("no answer")) },
   });
-const notices = () => document.querySelector("[data-prompt-notices]")?.textContent ?? "";
+
+/** Where the failure line stands wrong: missing, hidden, off the window or not under the box. */
+function failureBreaches(): string[] {
+  const line = document.querySelector<HTMLElement>('[data-voice-notice="error"]');
+  const box = document.querySelector("[data-voice-input-shell]");
+  if (!line || !box) return ["no failure line or message box"];
+  const rect = line.getBoundingClientRect();
+  return [
+    ...(line.textContent?.includes(m.shellTranscribeFailed()) ? [] : ["other words"]),
+    ...(line.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      ? []
+      : ["hidden"]),
+    ...within(rect, windowBox()).map((edge) => `past ${edge}`),
+    ...(rect.top >= box.getBoundingClientRect().bottom - 0.5 ? [] : ["not under the box"]),
+  ];
+}
+
+/** The box's height and its field's width, which together say whether the draft re-wrapped. */
+const geometry = () => `${shellHeight()}px tall, field ${messageBox()?.clientWidth}px wide`;
 
 const DRAFT = "Please look at the failing build and";
+
+/** The first draft of short words that wraps beside Add files, so it fits one line without it. */
+async function draftAtTheWrap(): Promise<string> {
+  const oneLine = shellHeight();
+  let draft = "ab";
+  for (let words = 0; words < 80; words += 1) {
+    await userEvent.fill(messageBoxLocator(), draft);
+    if (shellHeight() > oneLine) return draft;
+    draft += " ab";
+  }
+  throw new Error("No draft of short words wrapped the message box");
+}
+
+/** Records into the box, stops, and gives its geometry in both states. */
+async function recordThenStop(): Promise<[string, string]> {
+  recordIntoMain();
+  await expect.poll(() => messageBox()?.readOnly).toBe(true);
+  const recording = geometry();
+  stopRecording();
+  await expect.poll(transcribingRow).toBe(m.shellPromptTranscribing());
+  return [recording, geometry()];
+}
 
 test("the main message says it is transcribing in its own foot row when it holds words", async () => {
   const bridge = fakeBridge(subscribed(freshHome()));
@@ -37,45 +78,56 @@ test("the main message says it is transcribing in its own foot row when it holds
   await expect.poll(() => messageBox()?.placeholder).toBe(m.shellPromptTranscribing());
   expect(transcribingRow()).toBeNull();
   failed();
-  await expect.poll(notices).toContain(m.shellTranscribeFailed());
+  await expect.poll(failureBreaches).toEqual([]);
   expect(messageBox()?.placeholder).not.toBe(m.shellPromptTranscribing());
   expect(messageBox()?.value).toBe("");
   expect(transcribingRow()).toBeNull();
   useShellStore.setState({ voiceNotice: null });
-  await expect.poll(notices).not.toContain(m.shellTranscribeFailed());
+  await expect.poll(() => document.querySelector('[data-voice-notice="error"]')).toBeNull();
 
   for (const draft of [DRAFT, `${DRAFT}\nthen\ntell me`]) {
     await userEvent.fill(messageBoxLocator(), draft);
     expect(transcribingRow()).toBeNull();
-    recordIntoMain();
-    await expect.poll(() => messageBox()?.readOnly).toBe(true);
-    const recordingHeight = shellHeight();
-
-    stopRecording();
-    await expect.poll(transcribingRow).toBe(m.shellPromptTranscribing());
-    expect(shellHeight()).toBe(recordingHeight);
+    const [recording, transcribing] = await recordThenStop();
+    expect(transcribing).toBe(recording);
     expect(messageBox()?.value).toBe(draft);
 
     useShellStore.setState({ inputText: `${draft} fix it`, transcribing: false });
     await expect.poll(transcribingRow).toBeNull();
   }
 
+  // Recording sets Add files aside, so a draft at the wrap would re-wrap if it came back.
+  const atTheWrap = await draftAtTheWrap();
+  useShellStore.setState({ inputText: atTheWrap });
+  {
+    const [recording, transcribing] = await recordThenStop();
+    expect(transcribing).toBe(recording);
+    useShellStore.setState({ transcribing: false });
+    await expect.poll(transcribingRow).toBeNull();
+  }
+
+  // Recording sets the line saying the draft replaces the last message aside too.
+  useShellStore.setState({ inputText: DRAFT, replacing: "ask-1" });
+  {
+    const [recording, transcribing] = await recordThenStop();
+    expect(transcribing).toBe(recording);
+    useShellStore.setState({ transcribing: false, replacing: null });
+    await expect.poll(transcribingRow).toBeNull();
+  }
+
   // A file still being prepared takes Submit away, which would otherwise size the row.
+  useShellStore.setState({ inputText: `${DRAFT}\nthen\ntell me fix it` });
   useIntakeStore.setState({
     pending: { [MAIN_FILES_KEY]: [{ id: "report", name: "report.pdf" }] },
   });
-  recordIntoMain();
-  await expect.poll(() => messageBox()?.readOnly).toBe(true);
-  const recordingHeight = shellHeight();
-  stopRecording();
-  await expect.poll(transcribingRow).toBe(m.shellPromptTranscribing());
+  const [recording, transcribing] = await recordThenStop();
   expect(
     document.querySelector(`[data-voice-input-foot] button[aria-label="${m.uiVoiceSubmit()}"]`),
   ).toBeNull();
-  expect(shellHeight()).toBe(recordingHeight);
+  expect(transcribing).toBe(recording);
   failed();
   await expect.poll(transcribingRow).toBeNull();
-  await expect.poll(notices).toContain(m.shellTranscribeFailed());
+  await expect.poll(failureBreaches).toEqual([]);
   expect(messageBox()?.value).toBe(`${DRAFT}\nthen\ntell me fix it`);
   useIntakeStore.setState({ pending: {} });
   expect([...new Set(bridge.unanswered)]).toEqual([]);

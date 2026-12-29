@@ -1,9 +1,12 @@
 import { CONVERSE_TEXT_MAX_CHARS } from "@shared/cards";
 import { COMPOSER_COUNT_FROM } from "@shared/composer";
+import { EMPTY_FIRST_RUN } from "@shared/firstRun";
 import * as m from "@shared/i18n/messages.generated";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
+import { inputPlaceholder } from "../../src/renderer/src/app/HomePrompt";
+import { lineWidthIn } from "../../src/renderer/src/design/core/ComposerField";
 import { VoiceInput } from "../../src/renderer/src/design/voice/VoiceInput";
 import "../../src/renderer/src/design/styles.css";
 
@@ -53,5 +56,33 @@ test("the transcribing words keep one line beside the count and Interrupt in the
   } finally {
     root.unmount();
     host.remove();
+  }
+});
+
+test("the main message's placeholder measure keeps its own font after the transcribing words measure theirs", () => {
+  const styled = (fontSize: string) => {
+    const element = document.createElement("span");
+    element.style.fontSize = fontSize;
+    document.body.append(element);
+    return element;
+  };
+  // The field's font and the foot row's, as the design tokens set them.
+  const field = styled("var(--text-md)");
+  const foot = styled("var(--text-sm)");
+  try {
+    const placeholder = inputPlaceholder({
+      firstRun: { ...EMPTY_FIRST_RUN, welcomedAt: 1, gateOpen: false },
+      voiceSupported: true,
+      dictation: { enabled: true, key: "AltRight" },
+      transcribing: false,
+    })[0];
+    const fieldWidth = lineWidthIn(getComputedStyle(field));
+    if (!fieldWidth) throw new Error("The page has no canvas to measure with");
+    const alone = fieldWidth(placeholder);
+    lineWidthIn(getComputedStyle(foot))?.(m.shellPromptTranscribing());
+    expect(fieldWidth(placeholder)).toBe(alone);
+  } finally {
+    field.remove();
+    foot.remove();
   }
 });

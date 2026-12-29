@@ -703,9 +703,12 @@ export function VoiceInput({
   const multiLine = text.includes("\n") || wrapped || hasChips;
   // A slash command being typed shows the foot row, whose hint names it.
   const slash = typingSlashCommand(text);
-  // Kept from recording on until the words land, so the box holds its height.
   const awaitingWords = transcribing && !recording && text !== "";
   const foot = multiLine || recording || slash || replacing || awaitingWords;
+  // Until a draft's dictated words land, the rows recording set aside stay
+  // aside, so neither a returning Add files column nor the replaces line
+  // re-wraps or grows the box it had while recording.
+  const voiceHeld = recording || awaitingWords;
   const onCall = call?.face != null;
   // The Call button stands where Submit does, while there is nothing to send.
   const startCall = !onCall && !foot && !disabled && !sendable ? call?.onCall : null;
@@ -816,7 +819,7 @@ export function VoiceInput({
       data-file-drop={drop.over ? "over" : files ? "ready" : undefined}
       {...drop.handlers}
     >
-      {replacing && !recording && (
+      {replacing && !voiceHeld && (
         <div
           data-voice-input-replaces=""
           style={{
@@ -876,7 +879,7 @@ export function VoiceInput({
           padding: "var(--space-3) 0",
         }}
       >
-        {files && !recording && !disabled ? (
+        {files && !voiceHeld && !disabled ? (
           // Held to the line's height, so the one-line pill never grows.
           <span style={{ display: "flex", margin: "calc(-1 * var(--space-1)) 0" }}>
             <AddFilesButton intake={files} />
