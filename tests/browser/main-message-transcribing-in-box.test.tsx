@@ -1,6 +1,7 @@
+import { FILE_WORDS } from "@shared/composer";
 import * as m from "@shared/i18n/messages.generated";
 import { expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { transcribeFailedWords } from "../../src/renderer/src/app/composer";
 import { useShellStore } from "../../src/renderer/src/app/store";
 import { MAIN_FILES_KEY, useIntakeStore } from "../../src/renderer/src/attachments/intake";
@@ -25,7 +26,6 @@ const failed = () =>
     voiceNotice: { kind: "error", message: transcribeFailedWords(new Error("no answer")) },
   });
 
-/** Where the failure line stands wrong: missing, hidden, off the window or not under the box. */
 function failureBreaches(): string[] {
   const line = document.querySelector<HTMLElement>('[data-voice-notice="error"]');
   const box = document.querySelector("[data-voice-input-shell]");
@@ -48,17 +48,17 @@ const DRAFT = "Please look at the failing build and";
 
 /** The first draft of short words that wraps beside Add files, so it fits one line without it. */
 async function draftAtTheWrap(): Promise<string> {
-  const oneLine = shellHeight();
   let draft = "ab";
+  await userEvent.fill(messageBoxLocator(), draft);
+  const oneLine = shellHeight();
   for (let words = 0; words < 80; words += 1) {
+    draft += " ab";
     await userEvent.fill(messageBoxLocator(), draft);
     if (shellHeight() > oneLine) return draft;
-    draft += " ab";
   }
   throw new Error("No draft of short words wrapped the message box");
 }
 
-/** Records into the box, stops, and gives its geometry in both states. */
 async function recordThenStop(): Promise<[string, string]> {
   recordIntoMain();
   await expect.poll(() => messageBox()?.readOnly).toBe(true);
@@ -96,22 +96,33 @@ test("the main message says it is transcribing in its own foot row when it holds
     await expect.poll(transcribingRow).toBeNull();
   }
 
-  // Recording sets Add files aside, so a draft at the wrap would re-wrap if it came back.
-  const atTheWrap = await draftAtTheWrap();
-  useShellStore.setState({ inputText: atTheWrap });
+  // A draft at the wrap beside Add files would re-wrap if the column came and went.
+  await draftAtTheWrap();
+  const addFiles = page.getByRole("button", { name: FILE_WORDS.add, exact: true });
   {
     const [recording, transcribing] = await recordThenStop();
     expect(transcribing).toBe(recording);
+    await expect.element(addFiles).toBeVisible();
+    await expect.element(addFiles).toBeEnabled();
     useShellStore.setState({ transcribing: false });
     await expect.poll(transcribingRow).toBeNull();
   }
 
-  // Recording sets the line saying the draft replaces the last message aside too.
+  // The line saying the draft replaces the last message stays while its words come back.
   useShellStore.setState({ inputText: DRAFT, replacing: "ask-1" });
+  const replaces = () =>
+    document.querySelector<HTMLElement>("[data-voice-input-replaces]")?.checkVisibility() ?? false;
+  await expect.poll(replaces).toBe(true);
   {
     const [recording, transcribing] = await recordThenStop();
     expect(transcribing).toBe(recording);
-    useShellStore.setState({ transcribing: false, replacing: null });
+    expect(replaces()).toBe(true);
+    await userEvent.click(messageBoxLocator());
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(replaces).toBe(false);
+    expect(useShellStore.getState().replacing).toBeNull();
+    expect(messageBox()?.value).toBe(DRAFT);
+    useShellStore.setState({ transcribing: false });
     await expect.poll(transcribingRow).toBeNull();
   }
 

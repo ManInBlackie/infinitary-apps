@@ -60,27 +60,30 @@ test("the transcribing words keep one line beside the count and Interrupt in the
 });
 
 test("the main message's placeholder measure keeps its own font after the transcribing words measure theirs", () => {
-  const styled = (fontSize: string) => {
+  const set = (fontSize: string, text: string) => {
     const element = document.createElement("span");
     element.style.fontSize = fontSize;
+    element.style.whiteSpace = "nowrap";
+    element.textContent = text;
     document.body.append(element);
     return element;
   };
-  // The field's font and the foot row's, as the design tokens set them.
-  const field = styled("var(--text-md)");
-  const foot = styled("var(--text-sm)");
+  const placeholder = inputPlaceholder({
+    firstRun: { ...EMPTY_FIRST_RUN, welcomedAt: 1, gateOpen: false },
+    voiceSupported: true,
+    dictation: { enabled: true, key: "AltRight" },
+    transcribing: false,
+  })[0];
+  const field = set("var(--text-md)", placeholder);
+  const foot = set("var(--text-sm)", m.shellPromptTranscribing());
   try {
-    const placeholder = inputPlaceholder({
-      firstRun: { ...EMPTY_FIRST_RUN, welcomedAt: 1, gateOpen: false },
-      voiceSupported: true,
-      dictation: { enabled: true, key: "AltRight" },
-      transcribing: false,
-    })[0];
     const fieldWidth = lineWidthIn(getComputedStyle(field));
-    if (!fieldWidth) throw new Error("The page has no canvas to measure with");
-    const alone = fieldWidth(placeholder);
-    lineWidthIn(getComputedStyle(foot))?.(m.shellPromptTranscribing());
-    expect(fieldWidth(placeholder)).toBe(alone);
+    const footWidth = lineWidthIn(getComputedStyle(foot));
+    if (!fieldWidth || !footWidth) throw new Error("The page has no canvas to measure with");
+    const drawn = (element: HTMLElement) => element.getBoundingClientRect().width;
+    expect(fieldWidth(placeholder)).toBeCloseTo(drawn(field), 0);
+    expect(footWidth(m.shellPromptTranscribing())).toBeCloseTo(drawn(foot), 0);
+    expect(fieldWidth(placeholder)).toBeCloseTo(drawn(field), 0);
   } finally {
     field.remove();
     foot.remove();
