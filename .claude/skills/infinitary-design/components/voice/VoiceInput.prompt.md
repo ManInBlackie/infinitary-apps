@@ -31,7 +31,7 @@ The radius stays `--prompt-radius` at every height: a pill at one line, a rounde
 The shell stays clear at every height - its hairline alone, never acrylic, never blur.
 In the card overlay (`docs/card-overlay.md`) the same input hangs 12px under the pager, typed only, no wider than the card or 560px, on the overlay's pill surface (`--bg-1`, `--line-1`, `--shadow-2`) so it reads over any scene; the newest round above it stands on the same surface at `--radius-m`.
 
-Rows, top to bottom: the chip row (only when something is attached), the text, and the foot row (only when the draft is multi-line - it holds a line break, wraps, or carries a chip - or while recording).
+Rows, top to bottom: the chip row (only when something is attached), the text, and the foot row (only when the draft is multi-line - it holds a line break, wraps, or carries a chip - or while recording, and on until its words come back).
 While the first mate works, Interrupt stands just before Call or Submit: a neutral 32 px icon button, a filled 10 px rounded square, never red, since nothing is lost.
 Over the empty field it stands on the field's end and the centered hint keeps its place; a hint that would touch it takes a shorter form.
 Once pressed it rests at 0.4 opacity until the turn ends.
@@ -134,6 +134,8 @@ Recall and failed sends preserve file chips.
 
 Recording keeps the draft: the text stays, read-only and dimmed, and the foot row becomes abandon · waveform · accept · submit.
 With an empty draft the text row folds away, so recording from an empty input is the one-row waveform pill.
+While the words come back, a draft that holds words keeps the foot row, so the box keeps its recording height, and the row reads "transcribing what you said" in place of the key hint, in `--text-sm` `--fg-3`, also on a phone-width layout that hides key hints; "Too long to send" still takes its place when the draft is over the limit.
+An empty draft says it in its placeholder alone, so the row never doubles it; the row goes once the words land or the pass fails.
 The transcript lands at the caret, with a space before it only when the character before is not already a space (or the start), and a space after it only when the next character is not a space or closing punctuation.
 Esc abandons and never clears a draft.
 

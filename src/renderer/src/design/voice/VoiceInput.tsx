@@ -176,11 +176,26 @@ export function DictationMark({
           </IconButton>
         </>
       ) : (
-        <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-3)" }}>
-          {m.shellPromptTranscribing()}
-        </span>
+        <TranscribingWords />
       )}
     </div>
+  );
+}
+
+/** "transcribing what you said", as the dictation mark and the main input's foot row say it. */
+function TranscribingWords({ id }: { id?: string }) {
+  return (
+    <span
+      id={id}
+      data-voice-input-transcribing={id ? "" : undefined}
+      style={{
+        ...(id ? { flex: 1, minWidth: 0, padding: `0 ${FIELD_PAD}px` } : {}),
+        fontSize: "var(--text-sm)",
+        color: "var(--fg-3)",
+      }}
+    >
+      {m.shellPromptTranscribing()}
+    </span>
   );
 }
 
@@ -188,6 +203,12 @@ export type VoiceInputMode = "idle" | "recording";
 
 export type VoiceInputProps = {
   mode?: VoiceInputMode;
+  /**
+   * The words of a finished recording are coming back. A field that holds
+   * words keeps its foot row and says so there, where the placeholder that
+   * says it for an empty field cannot show (design skill, "Recording keeps the draft").
+   */
+  transcribing?: boolean;
   /**
    * The empty field's centered hint. A list is one hint's forms, fullest
    * first: the field shows the first that fits its one line, else the last.
@@ -584,6 +605,7 @@ export function AttachedFileChip({ file, onRemove }: { file: AttachedFile; onRem
  */
 export function VoiceInput({
   mode = "idle",
+  transcribing = false,
   keybindHint = m.uiVoiceHint(),
   disabled = false,
   value,
@@ -646,7 +668,9 @@ export function VoiceInput({
   const multiLine = text.includes("\n") || wrapped || hasChips;
   // A slash command being typed shows the foot row, whose hint names it.
   const slash = typingSlashCommand(text);
-  const foot = multiLine || recording || slash || replacing;
+  // Kept from recording on until the words land, so the box holds its height.
+  const awaitingWords = transcribing && !recording && text !== "";
+  const foot = multiLine || recording || slash || replacing || awaitingWords;
   const onCall = call?.face != null;
   // The Call button stands where Submit does, while there is nothing to send.
   const startCall = !onCall && !foot && !disabled && !sendable ? call?.onCall : null;
@@ -675,8 +699,9 @@ export function VoiceInput({
         : replacing
           ? "replace"
           : "keys";
-  // A phone's screen has no keys to teach.
-  const hintShown = hint === "too-long" || !phoneLayoutNow();
+  // A phone's screen has no keys to teach, but still hears it is transcribing.
+  const saysTranscribing = awaitingWords && hint !== "too-long";
+  const hintShown = hint === "too-long" || saysTranscribing || !phoneLayoutNow();
 
   // Stable, so React never detaches them between commits: the field
   // measures the shell in its own layout effect, which runs before a
@@ -943,7 +968,13 @@ export function VoiceInput({
             </>
           ) : (
             <>
-              {hintShown ? <HintLine id={hintId} hint={hint} /> : <span style={{ flex: 1 }} />}
+              {saysTranscribing ? (
+                <TranscribingWords id={hintId} />
+              ) : hintShown ? (
+                <HintLine id={hintId} hint={hint} />
+              ) : (
+                <span style={{ flex: 1 }} />
+              )}
               <ComposerCount length={length} max={CONVERSE_TEXT_MAX_CHARS} />
               {interruptButton}
               {!disabled && sendable ? send : null}
