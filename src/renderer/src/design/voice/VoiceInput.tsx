@@ -16,7 +16,7 @@ import { currentDirection } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { cutText } from "@shared/textCut";
 import type React from "react";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAnimationLoop } from "../../character/motion";
 import { phoneLayoutNow } from "../../phone/phoneLayout";
 import { readLiveVoiceLevel } from "../../voice/liveVoiceLevel";
@@ -27,6 +27,7 @@ import {
   ComposerCountAnnouncer,
   ComposerField,
   type ImageAttachment,
+  lineWidthIn,
 } from "../core/ComposerField";
 import { thisDesktop } from "../core/desktop";
 import {
@@ -176,25 +177,58 @@ export function DictationMark({
           </IconButton>
         </>
       ) : (
-        <TranscribingWords />
+        <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-3)" }}>
+          {m.shellPromptTranscribing()}
+        </span>
       )}
     </div>
   );
 }
 
-/** "transcribing what you said", as the dictation mark and the main input's foot row say it. */
-function TranscribingWords({ id }: { id?: string }) {
+/**
+ * The main input's foot row while the words come back: one line in the send
+ * control's 32 px slot, so the row keeps its recording height whichever
+ * controls share it, in its narrow form where the full one does not fit.
+ */
+function FootTranscribing({ id }: { id: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const words = ref.current;
+    if (!words) return;
+    const fit = () => {
+      const style = getComputedStyle(words);
+      const width = lineWidthIn(style);
+      const room =
+        words.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      setNarrow(width !== undefined && width(m.shellPromptTranscribing()) > room);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(words);
+    return () => observer.disconnect();
+  }, []);
   return (
     <span
+      ref={ref}
       id={id}
-      data-voice-input-transcribing={id ? "" : undefined}
+      data-voice-input-transcribing=""
       style={{
-        ...(id ? { flex: 1, minWidth: 0, padding: `0 ${FIELD_PAD}px` } : {}),
+        flex: 1,
+        minWidth: 0,
+        height: SEND_SIZE,
+        lineHeight: `${SEND_SIZE}px`,
+        padding: `0 ${FIELD_PAD}px`,
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
         fontSize: "var(--text-sm)",
         color: "var(--fg-3)",
       }}
     >
-      {m.shellPromptTranscribing()}
+      {narrow ? m.shellPromptTranscribingShort() : m.shellPromptTranscribing()}
     </span>
   );
 }
@@ -205,7 +239,7 @@ export type VoiceInputProps = {
   mode?: VoiceInputMode;
   /**
    * The words of a finished recording are coming back. A field that holds
-   * words keeps its foot row and says so there, where the placeholder that
+   * words shows its foot row and says so there, where the placeholder that
    * says it for an empty field cannot show (design skill, "Recording keeps the draft").
    */
   transcribing?: boolean;
@@ -601,7 +635,8 @@ export function AttachedFileChip({ file, onRemove }: { file: AttachedFile; onRem
  * The composer (design skill `components/voice/VoiceInput.prompt.md`;
  * `docs/composer.md`): a pill at one line that grows upward, one line at a
  * time, into a rounded rectangle. Rows top to bottom: the chips, the text,
- * and the foot row once the draft is multi-line or recording.
+ * and the foot row once the draft is multi-line, recording, or holds words
+ * whose dictation is still being transcribed.
  */
 export function VoiceInput({
   mode = "idle",
@@ -969,7 +1004,7 @@ export function VoiceInput({
           ) : (
             <>
               {saysTranscribing ? (
-                <TranscribingWords id={hintId} />
+                <FootTranscribing id={hintId} />
               ) : hintShown ? (
                 <HintLine id={hintId} hint={hint} />
               ) : (

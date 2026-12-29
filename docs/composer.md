@@ -499,10 +499,10 @@ Development and e2e runs stand in for macOS's answer with `INFINITARY_MIC_ACCESS
 - While the words come back,
   an empty field says "transcribing what you said" in its placeholder;
   a field that holds words hides its placeholder,
-  so it keeps the foot row and says it there in place of the key hint,
-  at the height it had while recording,
-  until the words land or the pass fails (`transcribing`,
-  `src/renderer/src/design/voice/VoiceInput.tsx`).
+  so it shows the foot row and says it there in place of the key hint,
+  in the send control's 32 px slot, so the box keeps its recording height (`FootTranscribing`, `src/renderer/src/design/voice/VoiceInput.tsx`).
+  The words go once the transcript lands or the pass fails,
+  and the row stays only where the draft needs it otherwise.
   "Too long to send" still wins over it.
 - The field reports its caret (`onSelect`, blur) into `inputCaret`.
   `insertVoiceTranscript(draft, caret, transcript)` puts the transcript there, with a space before it only when the character before is not a space, an opening bracket or the start, and a space after it only when the next character is not a space or closing punctuation.

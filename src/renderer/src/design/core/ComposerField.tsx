@@ -227,7 +227,7 @@ const unseen: React.CSSProperties = {
 let ruler: OffscreenCanvasRenderingContext2D | null | undefined;
 
 /** How wide a line of text sets in `style`'s font; undefined where nothing can measure. */
-function lineWidthIn(style: CSSStyleDeclaration): ((text: string) => number) | undefined {
+export function lineWidthIn(style: CSSStyleDeclaration): ((text: string) => number) | undefined {
   ruler ??=
     typeof OffscreenCanvas === "undefined" ? null : new OffscreenCanvas(1, 1).getContext("2d");
   const context = ruler;

@@ -1,0 +1,57 @@
+import { CONVERSE_TEXT_MAX_CHARS } from "@shared/cards";
+import { COMPOSER_COUNT_FROM } from "@shared/composer";
+import * as m from "@shared/i18n/messages.generated";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { expect, test } from "vitest";
+import { VoiceInput } from "../../src/renderer/src/design/voice/VoiceInput";
+import "../../src/renderer/src/design/styles.css";
+
+/**
+ * Issue #2163's transcribing words in the main message's foot row at its
+ * narrowest, 328 px (design skill VoiceInput, "The stage lifts"), beside the
+ * count a near-limit draft shows and Interrupt: the words keep one line, so
+ * the box keeps the height it had while recording.
+ */
+
+const NARROWEST = 328;
+const DRAFT = "a".repeat(Math.ceil(COMPOSER_COUNT_FROM * CONVERSE_TEXT_MAX_CHARS));
+
+test("the transcribing words keep one line beside the count and Interrupt in the narrowest box", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const draw = (mode: "idle" | "recording", transcribing: boolean) =>
+    flushSync(() =>
+      root.render(
+        <VoiceInput
+          mode={mode}
+          transcribing={transcribing}
+          width={NARROWEST}
+          value={DRAFT}
+          interrupt={{ onInterrupt: () => {}, stopping: false }}
+        />,
+      ),
+    );
+  const shell = () =>
+    host.querySelector("[data-voice-input-shell]")?.getBoundingClientRect().height;
+  const words = () => host.querySelector<HTMLElement>("[data-voice-input-transcribing]");
+  try {
+    draw("recording", false);
+    const recording = shell();
+    draw("idle", true);
+    expect(host.querySelector('[data-composer-count="near"]')).not.toBeNull();
+    expect(host.querySelector("[data-interrupt-firstmate]")).not.toBeNull();
+    // The full form where it fits, else the narrow one, never cut short.
+    await expect
+      .poll(() => {
+        const line = words();
+        return line && line.scrollWidth <= line.clientWidth ? line.textContent : null;
+      })
+      .toBeOneOf([m.shellPromptTranscribing(), m.shellPromptTranscribingShort()]);
+    expect(shell()).toBe(recording);
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+});

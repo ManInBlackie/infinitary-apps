@@ -11,9 +11,11 @@ import { recordIntoMain, stopRecording, transcribingRow } from "./transcribingRo
 import { openWindow } from "./window";
 
 /**
- * Issue #2163 in a phone's browser: the phone layout hides the foot row's key
- * hints, but a message that holds words still says there that its dictation
- * is being transcribed.
+ * Issue #2163's maintainer asked that the phone layout, which hides the foot
+ * row's key hints, still show the transcribing words in a message that holds
+ * words. A paired browser has no dictation today (src/web/standIns.ts answers
+ * dictation off and no recognizer), so the transcribing state is set in the
+ * store here rather than recorded.
  */
 
 const PHONE = { width: 393, height: 852 };
@@ -27,6 +29,16 @@ const PAIRED: ThisMac = {
   heardAt: 1,
   caughtUp: 0,
 };
+
+/** The words are on the screen with nothing drawn over their middle. */
+function inFront(): boolean {
+  const words = document.querySelector("[data-voice-input-transcribing]");
+  if (!words) return false;
+  const { left, right, top, bottom, width, height } = words.getBoundingClientRect();
+  if (width === 0 || left < 0 || right > PHONE.width || top < 0 || bottom > PHONE.height)
+    return false;
+  return words.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+}
 
 test("a phone's browser says it is transcribing in the message box that holds words", async () => {
   document.documentElement.setAttribute(PLATFORM_ATTRIBUTE, "darwin");
@@ -47,6 +59,8 @@ test("a phone's browser says it is transcribing in the message box that holds wo
   recordIntoMain();
   stopRecording();
   await expect.poll(transcribingRow).toBe(m.shellPromptTranscribing());
+  await expect.poll(inFront).toBe(true);
+  expect(document.querySelector("[data-voice-input-hint]")).toBeNull();
   useShellStore.setState({ transcribing: false });
   await expect.poll(transcribingRow).toBeNull();
 });

@@ -11,12 +11,10 @@ export function recordIntoMain(): void {
   useShellStore.setState({ recording: true, transcribing: false, voiceField: null });
 }
 
-/** The recording stops and its words are coming back. */
 export function stopRecording(): void {
   useShellStore.setState({ recording: false, transcribing: true, voiceField: null });
 }
 
-/** What the message box's own foot row says about transcribing, or null. */
 export function transcribingRow(): string | null {
   const words = document.querySelector(
     "[data-voice-input-shell] [data-voice-input-foot] [data-voice-input-transcribing]",
