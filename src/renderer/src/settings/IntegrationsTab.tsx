@@ -243,7 +243,11 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   const savedPlaces = useSettingSave<IntegrationPlacesView>(() =>
     window.infinitary.integrations.places(),
   );
-  const { apply: applyPlaces, refresh: refreshPlaces } = savedPlaces;
+  const {
+    apply: applyPlaces,
+    refresh: refreshPlaces,
+    readWhenFree: readPlacesWhenFree,
+  } = savedPlaces;
   const places = savedPlaces.value ?? NO_PLACES;
   const connections = homeView.integrations;
   useEffect(() => {
@@ -255,9 +259,9 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
     // An older home has no such request; its Settings then lists no places, as it keeps none.
     void refreshPlaces();
     return window.infinitary.events.on((event) => {
-      if (event.type === "knowledge_changed") void refreshPlaces();
+      if (event.type === "knowledge_changed") readPlacesWhenFree();
     });
-  }, [connections, loaded, applyPlaces, refreshPlaces]);
+  }, [connections, loaded, applyPlaces, refreshPlaces, readPlacesWhenFree]);
 
   useEffect(() => {
     let live = true;
