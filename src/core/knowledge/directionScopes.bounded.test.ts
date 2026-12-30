@@ -33,16 +33,15 @@
  * task with no project.
  */
 import { describe, expect, it } from "vitest";
+import { projectKnowledge } from "../../../tests/helpers/projectKnowledge";
 import { CaptainOverrides } from "../orchestrator/captainOverrides";
 import { openInMemoryDatabase } from "../storage/db";
-import { ProjectStore, repoProjectId } from "../storage/projectStore";
+import { repoProjectId } from "../storage/projectStore";
 import { keptYeses } from "../tasks/alreadyAllowed";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
-import { RepoRegistry } from "../workspace/repoRegistry";
 import { seedProject } from "../workspace/seedProject";
 import { EVERYWHERE_SCOPE, PRIVATE_SCOPE } from "./access";
-import { projectGroup, projectTogether } from "./homeKnowledge";
 import { type KnowledgeProject, KnowledgeService } from "./knowledgeService";
 
 const HARBOR: KnowledgeProject = { id: "3f9a0c12", name: "harbor", path: "/projects/harbor" };
@@ -191,16 +190,7 @@ describe("who reads each direction scope, and which count as a yes", () => {
       const grouped = repo === QUAY || repo === PIER ? { project: repoProjectId(PORT.id) } : {};
       seedProject(db, { ...repo, path: `/projects/${repo.name}`, addedAt: at + 1, ...grouped });
     }
-    const store = new ProjectStore(db);
-    const repos = new RepoRegistry(db, "/projects");
-    const knowledge = new KnowledgeService({
-      projects: {
-        get: (id) => repos.nameAndPath(id),
-        list: () => repos.namesAndPaths(),
-        together: projectTogether(store),
-        group: projectGroup(store),
-      },
-    });
+    const { knowledge } = projectKnowledge(db, "/projects");
     const leaveOuts: string[][] = [[], [QUAY.name], [QUAY.name, PIER.name]];
     const cases: { id: string; left: string[]; heard: boolean }[] = [];
     for (const left of leaveOuts)

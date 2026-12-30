@@ -6,11 +6,10 @@
  * retired one let no write go.
  */
 import { openInMemoryDatabase } from "@core/storage/db";
-import { ProjectStore, repoProjectId } from "@core/storage/projectStore";
-import { RepoRegistry } from "@core/workspace/repoRegistry";
+import { repoProjectId } from "@core/storage/projectStore";
 import { seedProject } from "@core/workspace/seedProject";
 import { describe, expect, it } from "vitest";
-import { projectGroup, projectTogether } from "../knowledge/homeKnowledge";
+import { projectKnowledge } from "../../../tests/helpers/projectKnowledge";
 import { KnowledgeService } from "../knowledge/knowledgeService";
 import { directionYeses } from "./directionYeses";
 
@@ -58,16 +57,7 @@ describe("the directions Settings lists as letting a write go", () => {
       path: "/work/tide",
       project: repoProjectId("repo-harbor"),
     });
-    const store = new ProjectStore(db);
-    const repos = new RepoRegistry(db, "/work");
-    const knowledge = new KnowledgeService({
-      projects: {
-        get: (id) => repos.nameAndPath(id),
-        list: () => repos.namesAndPaths(),
-        together: projectTogether(store),
-        group: projectGroup(store),
-      },
-    });
+    const { knowledge } = projectKnowledge(db, "/work");
     knowledge.directions.change({
       op: "add",
       id: "harbor-replies",

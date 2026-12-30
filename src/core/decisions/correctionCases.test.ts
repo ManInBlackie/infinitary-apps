@@ -179,18 +179,15 @@ async function fixture(
  */
 async function wholeProjectOffer() {
   const h = await fixture();
+  const project = repoProjectId("repo-harbor");
   const repos = [
     { id: "repo-harbor", name: "harbor", key: "HAR" },
-    { id: "repo-website", name: "website" },
-    { id: "repo-tide", name: "tide" },
+    { id: "repo-website", name: "website", project },
+    { id: "repo-tide", name: "tide", project },
   ];
   for (const repo of repos) {
     const path = scratchDir(`inf-correction-${repo.name}-`);
-    seedProject(h.db, {
-      ...repo,
-      path,
-      ...(repo.key ? {} : { project: repoProjectId("repo-harbor") }),
-    });
+    seedProject(h.db, { ...repo, path });
     h.projects.push({ id: repo.id, name: repo.name, path });
   }
   const kept = h.knowledge.directions.change({
@@ -893,16 +890,8 @@ describe("independent correction offers", () => {
     // An add names a new direction by its id as written, so a start of the
     // kept one's id is no revise of it: it would save a second rule for every
     // repository, a broader yes than the Keep gave.
-    expect(
-      h.cite({
-        op: "add",
-        id: "harbor-r",
-        scope: "HAR",
-        text: offer.text,
-        reason: "The captain kept the displayed wording.",
-        from: offer.cardId,
-      }),
-    ).toMatchObject({ ok: false });
+    const { expectedRevision, ...asAdd } = { ...revise, op: "add" as const, id: "harbor-r" };
+    expect(h.cite({ ...asAdd, scope: "HAR" })).toMatchObject({ ok: false });
     expect(
       h.knowledge.directions
         .standing({ kind: "firstmate", origin: "agent", canCreate: false })

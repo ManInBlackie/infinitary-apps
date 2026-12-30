@@ -4,11 +4,9 @@
  * name it anew, as a direction write does.
  */
 import { describe, expect, it } from "vitest";
-import { projectGroup, projectTogether } from "../knowledge/homeKnowledge";
-import { KnowledgeService } from "../knowledge/knowledgeService";
+import { projectKnowledge } from "../../../tests/helpers/projectKnowledge";
 import { openInMemoryDatabase } from "../storage/db";
-import { ProjectStore, repoProjectId } from "../storage/projectStore";
-import { RepoRegistry } from "../workspace/repoRegistry";
+import { repoProjectId } from "../storage/projectStore";
 import { seedProject } from "../workspace/seedProject";
 import { renameProject } from "./projectRename";
 
@@ -22,19 +20,9 @@ describe("renaming a project", () => {
       path: "/work/tide",
       project: repoProjectId("repo-harbor"),
     });
-    const store = new ProjectStore(db);
-    const repos = new RepoRegistry(db, "/work");
     let told = 0;
-    const knowledge = new KnowledgeService({
-      projects: {
-        get: (id) => repos.nameAndPath(id),
-        list: () => repos.namesAndPaths(),
-        together: projectTogether(store),
-        group: projectGroup(store),
-      },
-      changed: () => {
-        told += 1;
-      },
+    const { knowledge, repos } = projectKnowledge(db, "/work", () => {
+      told += 1;
     });
     knowledge.directions.change({
       op: "add",

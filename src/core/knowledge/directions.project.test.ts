@@ -1,13 +1,12 @@
 import { type AppDatabase, openInMemoryDatabase } from "@core/storage/db";
-import { ProjectStore, repoProjectId } from "@core/storage/projectStore";
-import { RepoRegistry } from "@core/workspace/repoRegistry";
+import { type ProjectStore, repoProjectId } from "@core/storage/projectStore";
 import { seedProject } from "@core/workspace/seedProject";
 import type { KnowledgeDirectionChange } from "@shared/knowledge";
 import { describe, expect, it } from "vitest";
+import { projectKnowledge } from "../../../tests/helpers/projectKnowledge";
 import type { KnowledgeActor } from "./access";
 import { renderDirections } from "./directions";
-import { projectGroup, projectTogether } from "./homeKnowledge";
-import { KnowledgeService } from "./knowledgeService";
+import type { KnowledgeService } from "./knowledgeService";
 
 /**
  * Issue #1480: a standing direction saved for a whole project of several
@@ -30,16 +29,7 @@ function fixture() {
   seedProject(db, { ...WEBSITE, path: "/work/website", project: HARBOR_PROJECT, addedAt: 2 });
   seedProject(db, { ...TIDE, path: "/work/tide", project: HARBOR_PROJECT, addedAt: 3 });
   seedProject(db, { ...DOCK, path: "/work/dock", addedAt: 4 });
-  const projects = new ProjectStore(db);
-  const repos = new RepoRegistry(db, "/work");
-  const knowledge = new KnowledgeService({
-    projects: {
-      get: (id) => repos.nameAndPath(id),
-      list: () => repos.namesAndPaths(),
-      together: projectTogether(projects),
-      group: projectGroup(projects),
-    },
-  });
+  const { knowledge, store: projects } = projectKnowledge(db, "/work");
   return { db, projects, knowledge };
 }
 
@@ -48,6 +38,13 @@ const crewOn = (repoId: string): KnowledgeActor => ({ kind: "crewmate", taskId: 
 
 const NO_SELF_MERGE = "Never merge a pull request on your own; the captain merges.";
 const REWORDED = "Never merge on your own; the captain merges every pull request.";
+const ADD: Extract<KnowledgeDirectionChange, { op: "add" }> = {
+  op: "add",
+  id: "no-self-merge",
+  scope: "HAR",
+  text: NO_SELF_MERGE,
+  reason: "The captain asked.",
+};
 
 const crewReads = (knowledge: KnowledgeService, repoId: string) =>
   knowledge.directions.standing(crewOn(repoId)).map((row) => row.id);
@@ -78,21 +75,9 @@ function combineDockIntoHarbor(db: AppDatabase, projects: ProjectStore) {
 describe("a direction for a whole project", () => {
   it("is saved by the project's task key or id and reaches every repository in it, and no other", () => {
     const { knowledge } = fixture();
-    const byKey = knowledge.directions.change({
-      op: "add",
-      id: "no-self-merge",
-      scope: "har",
-      text: NO_SELF_MERGE,
-      reason: "The captain asked for one rule over the whole project.",
-    });
+    const byKey = knowledge.directions.change({ ...ADD, scope: "har" });
     expect(byKey.direction).toMatchObject({ scope: HARBOR_PROJECT, scopeName: "harbor" });
-    knowledge.directions.change({
-      op: "add",
-      id: "careful",
-      scope: HARBOR_PROJECT,
-      text: "Use Careful review for any change to stored data.",
-      reason: "The captain asked.",
-    });
+    knowledge.directions.change({ ...ADD, id: "careful", scope: HARBOR_PROJECT });
     // Saves in one millisecond list by id, so their order is no fact of this test.
     for (const repo of [HARBOR, WEBSITE, TIDE])
       expect(crewReads(knowledge, repo.id).sort()).toEqual(["careful", "no-self-merge"]);
@@ -102,26 +87,15 @@ describe("a direction for a whole project", () => {
 
   it("refuses a key or id no project has, as before, and saves nothing", () => {
     const { knowledge } = fixture();
-    expect(() =>
-      knowledge.directions.change({
-        op: "add",
-        scope: "REEF",
-        text: NO_SELF_MERGE,
-        reason: "The captain asked.",
-      }),
-    ).toThrow("This project is not available.");
+    expect(() => knowledge.directions.change({ ...ADD, scope: "REEF" })).toThrow(
+      "This project is not available.",
+    );
     expect(knowledge.directions.standing(FIRSTMATE)).toEqual([]);
   });
 
   it("follows its project when that project is combined into another", () => {
     const { db, projects, knowledge } = fixture();
-    knowledge.directions.change({
-      op: "add",
-      id: "dock-journeys",
-      scope: "DOCK",
-      text: "Run dock's journeys before every merge.",
-      reason: "The captain asked.",
-    });
+    knowledge.directions.change({ ...ADD, id: "dock-journeys", scope: "DOCK" });
     combineDockIntoHarbor(db, projects);
     expect(crewReads(knowledge, HARBOR.id)).toEqual(["dock-journeys"]);
     expect(crewReads(knowledge, DOCK.id)).toEqual(["dock-journeys"]);
@@ -131,14 +105,7 @@ describe("a direction for a whole project", () => {
 });
 
 describe("a project's direction that leaves repositories out", () => {
-  const leaveOutWebsite: Extract<KnowledgeDirectionChange, { op: "add" }> = {
-    op: "add",
-    id: "no-self-merge",
-    scope: "HAR",
-    except: ["website"],
-    text: NO_SELF_MERGE,
-    reason: "The captain asked for every repository but the website.",
-  };
+  const leaveOutWebsite = { ...ADD, except: ["website"] };
 
   it("is never served to a left-out repository's crew or followed by the app there", () => {
     const { knowledge } = fixture();
@@ -177,21 +144,18 @@ describe("a project's direction that leaves repositories out", () => {
 
   it("refuses a repository outside the project, a reserved scope and leaving every repository out", () => {
     const { knowledge } = fixture();
-    expect(() => knowledge.directions.change({ ...leaveOutWebsite, except: ["dock"] })).toThrow(
+    const saving = (change: Partial<typeof leaveOutWebsite>) => () =>
+      knowledge.directions.change({ ...leaveOutWebsite, ...change });
+    expect(saving({ except: ["dock"] })).toThrow(
       `"dock" is not a repository of harbor. except takes its repositories by id or name: harbor (${HARBOR.id}), website (${WEBSITE.id}), tide (${TIDE.id}). Nothing was saved.`,
     );
-    expect(() =>
-      knowledge.directions.change({ ...leaveOutWebsite, scope: "everywhere", except: ["website"] }),
-    ).toThrow("except leaves repositories out of one project's direction");
-    expect(() =>
-      knowledge.directions.change({ ...leaveOutWebsite, scope: "captain", except: ["website"] }),
-    ).toThrow("except leaves repositories out of one project's direction");
-    expect(() =>
-      knowledge.directions.change({
-        ...leaveOutWebsite,
-        except: ["harbor", "website", "tide"],
-      }),
-    ).toThrow("except leaves every repository of harbor out, so no crewmate would read it.");
+    for (const scope of ["everywhere", "captain"])
+      expect(saving({ scope })).toThrow(
+        "except leaves repositories out of one project's direction",
+      );
+    expect(saving({ except: ["harbor", "website", "tide"] })).toThrow(
+      "except leaves every repository of harbor out, so no crewmate would read it.",
+    );
     expect(knowledge.directions.standing(FIRSTMATE)).toEqual([]);
   });
 
@@ -200,9 +164,7 @@ describe("a project's direction that leaves repositories out", () => {
   // refused, and a revise onto a left-out repository reaches it.
   it("refuses leaving out the repository it is saved for, and a revise onto a left-out repository takes it off the list", () => {
     const { knowledge } = fixture();
-    expect(() =>
-      knowledge.directions.change({ ...leaveOutWebsite, scope: WEBSITE.id, except: ["website"] }),
-    ).toThrow(
+    expect(() => knowledge.directions.change({ ...leaveOutWebsite, scope: WEBSITE.id })).toThrow(
       'd:no-self-merge: the direction is saved for website itself, so it cannot leave website out. To reach the rest of its project but not website, save it for the project by its task key or id with except ["website"]; or drop website from except. Nothing was saved.',
     );
     expect(knowledge.directions.standing(FIRSTMATE)).toEqual([]);
