@@ -47,7 +47,7 @@ function moving(empties: boolean) {
   let knowledgeTold = 0;
   const services = {
     scheduler,
-    repos: { planMove: () => move, applyMove: () => SEA as ProjectRecord },
+    repos: { planMove: () => move, applyMove: () => SEA as ProjectRecord, namesMoved: () => {} },
     tasks: {
       tasksJoining: () => [],
       joinWithRepositories: (_move: unknown, _by: unknown, rows: () => unknown) => {
